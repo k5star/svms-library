@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Gallery - SVMS Media Library{% endblock %}
+
+{% block content %}
+<div x-data="galleryApp()" class="flex h-[calc(100vh-3.5rem)]">
+    <!-- Filter Sidebar -->
+    <aside class="w-64 bg-white shadow-sm border-r overflow-y-auto flex-shrink-0 p-4 space-y-4">
+        <h2 class="font-semibold text-sm text-gray-500 uppercase tracking-wider">Filters</h2>
+
+        <!-- Media Type -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Type</label>
+            <select x-model="filters.media_type" @change="applyFilters()"
+                    class="w-full border rounded px-2 py-1.5 text-sm">
+                <option value="">All</option>
+                <option value="image">Image</option>
+                <option value="video">Video</option>
+            </select>
+        </div>
+
+        <!-- Capture Type -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Capture Type</label>
+            <select x-model="filters.capture_type" @change="applyFilters()"
+                    class="w-full border rounded px-2 py-1.5 text-sm">
+                <option value="">All</option>
+                {% for ct in capture_types %}
+                <option value="{{ ct }}">{{ ct | replace('_', ' ') | title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Channel -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Channel</label>
+            <select x-model="filters.channel" @change="applyFilters()"
+                    class="w-full border rounded px-2 py-1.5 text-sm">
+                <option value="">All</option>
+                {% for ch in channels %}
+                <option value="{{ ch }}">CH {{ ch }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Direction -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Direction</label>
+            <select x-model="filters.direction" @change="applyFilters()"
+                    class="w-full border rounded px-2 py-1.5 text-sm">
+                <option value="">All</option>
+                {% for d in directions %}
+                <option value="{{ d }}">{{ d }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Date Range -->
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Date From</label>
+            <input type="date" x-model="filters.date_from" @change="applyFilters()"
+                   class="w-full border rounded px-2 py-1.5 text-sm">
+        </div>
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Date To</label>
+            <input type="date" x-model="filters.date_to" @change="applyFilters()"
+                   class="w-full border rounded px-2 py-1.5 text-sm">
+        </div>
+
+        <!-- Starred Only -->
+        <div class="flex items-center space-x-2">
+            <input type="checkbox" x-model="filters.starred" @change="applyFilters()"
+                   id="starred-filter" class="rounded">
+            <label for="starred-filter" class="text-sm text-gray-700">Starred Only</label>
+        </div>
+
+        <!-- Tags -->
+        {% if tags %}
+        <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Tag</label>
+            <select x-model="filters.tag" @change="applyFilters()"
+                    class="w-full border rounded px-2 py-1.5 text-sm">
+                <option value="">All</option>
+                {% for tag in tags %}
+                <option value="{{ tag.name }}">{{ tag.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+
+        <!-- Reset -->
+        <button @click="resetFilters()"
+                class="w-full px-3 py-1.5 bg-gray-200 hover:bg-gray-300 rounded text-sm">
+            Reset Filters
+        </button>
+    </aside>
+
+    <!-- Main Gallery Grid -->
+    <main class="flex-1 overflow-y-auto p-4" id="gallery-main">
+        <div id="media-grid"
+             hx-get="/gallery/grid?page=1"
+             hx-trigger="load"
+             hx-target="this"
+             hx-swap="innerHTML">
+            <div class="flex items-center justify-center py-20 text-gray-400">
+                Loading...
+            </div>
+        </div>
+    </main>
+
+    <!-- Lightbox -->
+    <div x-show="lightbox.open" x-cloak
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @keydown.escape.window="closeLightbox()"
+         class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center">
+
+        <button @click="closeLightbox()"
+                class="absolute top-4 right-4 text-white/70 hover:text-white text-3xl z-10">&times;</button>
+
+        <template x-if="lightbox.type === 'image'">
+            <img :src="lightbox.src" class="max-h-[90vh] max-w-[90vw] object-contain">
+        </template>
+        <template x-if="lightbox.type === 'video'">
+            <video :src="lightbox.src" controls autoplay class="max-h-[90vh] max-w-[90vw]"></video>
+        </template>
+    </div>
+</div>
+
+<script src="/static/js/gallery.js"></script>
+{% endblock %}

@@ -1,0 +1,25 @@
+# === Flask Core ===
+Flask>=3.0.0
+Flask-SQLAlchemy>=3.1.0
+Flask-Migrate>=4.0.5
+SQLAlchemy>=2.0.0
+
+# === Image Processing ===
+Pillow>=12.0.0
+
+# === Real-time ===
+paho-mqtt>=2.0.0
+Flask-SocketIO>=5.3.0
+
+# === File Monitoring ===
+watchdog>=4.0.0
+
+# === Background Tasks ===
+APScheduler>=3.10.0
+
+# === Utilities ===
+python-dotenv>=1.0.1
+flask-cors>=4.0.0
+
+# === Dev/Test ===
+pytest>=8.0.0

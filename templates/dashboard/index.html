@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - SVMS Media Library{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-6">
+    <h1 class="text-2xl font-bold mb-6">Dashboard</h1>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="text-3xl font-bold text-blue-600">{{ total_media }}</div>
+            <div class="text-sm text-gray-500 mt-1">Total Media</div>
+        </div>
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="text-3xl font-bold text-green-600">{{ total_images }}</div>
+            <div class="text-sm text-gray-500 mt-1">Images</div>
+        </div>
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="text-3xl font-bold text-purple-600">{{ total_videos }}</div>
+            <div class="text-sm text-gray-500 mt-1">Videos</div>
+        </div>
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="text-3xl font-bold text-yellow-600">{{ total_starred }}</div>
+            <div class="text-sm text-gray-500 mt-1">Starred</div>
+        </div>
+        <div class="bg-white rounded-lg shadow p-4">
+            <div class="text-3xl font-bold text-red-600">{{ total_alarms }}</div>
+            <div class="text-sm text-gray-500 mt-1">Alarms</div>
+        </div>
+    </div>
+
+    <!-- Recent Media -->
+    <div class="bg-white rounded-lg shadow mb-8">
+        <div class="px-4 py-3 border-b flex items-center justify-between">
+            <h2 class="text-lg font-semibold">Recent Media</h2>
+            <a href="/gallery" class="text-sm text-blue-600 hover:underline">View All</a>
+        </div>
+        <div class="p-4">
+            {% if recent_media %}
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                {% for media in recent_media %}
+                <a href="/gallery/{{ media.id }}" class="group block">
+                    <div class="aspect-video bg-gray-200 rounded-lg overflow-hidden relative">
+                        {% if media.thumbnail_path %}
+                        <img src="/api/media/{{ media.id }}/thumbnail"
+                             alt="{{ media.file_name }}"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                             loading="lazy">
+                        {% elif media.media_type == 'image' %}
+                        <img src="/api/media/{{ media.id }}/thumbnail"
+                             alt="{{ media.file_name }}"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                             loading="lazy">
+                        {% else %}
+                        <div class="flex items-center justify-center h-full text-gray-400">
+                            <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                            </svg>
+                        </div>
+                        {% endif %}
+                        {% if media.media_type == 'video' %}
+                        <span class="absolute top-1 right-1 bg-black/60 text-white text-xs px-1.5 py-0.5 rounded">
+                            VIDEO
+                        </span>
+                        {% endif %}
+                    </div>
+                    <div class="mt-1 text-xs text-gray-500 truncate">
+                        CH{{ media.channel_id }} / {{ media.direction }}
+                        &middot; {{ media.captured_at.strftime('%m/%d %H:%M') }}
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-8 text-gray-400">
+                <p>No media files found. Click "Scan" to index SVMS files.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Recent Alarms -->
+    <div class="bg-white rounded-lg shadow">
+        <div class="px-4 py-3 border-b">
+            <h2 class="text-lg font-semibold">Recent Alarms</h2>
+        </div>
+        <div class="p-4">
+            {% if recent_alarms %}
+            <div class="space-y-2">
+                {% for alarm in recent_alarms %}
+                <div class="flex items-center space-x-3 p-2 rounded hover:bg-gray-50">
+                    <span class="w-2 h-2 rounded-full
+                        {% if alarm.severity == 'critical' %}bg-red-500
+                        {% elif alarm.severity == 'high' %}bg-orange-500
+                        {% elif alarm.severity == 'medium' %}bg-yellow-500
+                        {% else %}bg-blue-500{% endif %}"></span>
+                    <span class="text-sm font-medium">CH{{ alarm.channel_id }}</span>
+                    <span class="text-sm text-gray-600">{{ alarm.alarm_type }}</span>
+                    <span class="text-xs text-gray-400 ml-auto">
+                        {{ alarm.occurred_at.strftime('%Y-%m-%d %H:%M:%S') if alarm.occurred_at else '' }}
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-8 text-gray-400">
+                <p>No alarm events recorded yet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

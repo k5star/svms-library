@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}{{ media.file_name }} - SVMS Media Library{% endblock %}
+
+{% block content %}
+<div x-data="{ editing: false, notes: '{{ media.notes or '' }}', starred: {{ 'true' if media.is_starred else 'false' }} }"
+     class="max-w-6xl mx-auto px-4 py-6">
+
+    <!-- Breadcrumb -->
+    <nav class="flex items-center space-x-2 text-sm text-gray-500 mb-4">
+        <a href="/gallery" class="hover:text-blue-600">Gallery</a>
+        <span>/</span>
+        <span class="text-gray-900">{{ media.file_name }}</span>
+    </nav>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Media Viewer -->
+        <div class="lg:col-span-2">
+            <div class="bg-black rounded-lg overflow-hidden">
+                {% if media.media_type == 'image' %}
+                <img src="/api/media/{{ media.id }}/file"
+                     alt="{{ media.file_name }}"
+                     class="w-full h-auto max-h-[70vh] object-contain mx-auto">
+                {% elif media.media_type == 'video' %}
+                <video src="/api/media/{{ media.id }}/stream"
+                       controls
+                       class="w-full max-h-[70vh] mx-auto"
+                       poster="/api/media/{{ media.id }}/thumbnail">
+                    Your browser does not support video playback.
+                </video>
+                {% endif %}
+            </div>
+
+            <!-- Navigation -->
+            <div class="flex justify-between mt-4">
+                {% if prev_media %}
+                <a href="/gallery/{{ prev_media.id }}"
+                   class="px-4 py-2 bg-white rounded shadow text-sm hover:bg-gray-50">
+                    &larr; Previous
+                </a>
+                {% else %}
+                <div></div>
+                {% endif %}
+                {% if next_media %}
+                <a href="/gallery/{{ next_media.id }}"
+                   class="px-4 py-2 bg-white rounded shadow text-sm hover:bg-gray-50">
+                    Next &rarr;
+                </a>
+                {% else %}
+                <div></div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Info Panel -->
+        <div class="space-y-4">
+            <!-- Actions -->
+            <div class="bg-white rounded-lg shadow p-4">
+                <div class="flex items-center space-x-2 mb-3">
+                    <button @click="starred = !starred; fetch('/api/media/{{ media.id }}', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({is_starred: starred})})"
+                            :class="starred ? 'text-yellow-500' : 'text-gray-300'"
+                            class="text-2xl hover:scale-110 transition-transform">
+                        <span x-text="starred ? '\u2605' : '\u2606'"></span>
+                    </button>
+                    <a href="/api/media/{{ media.id }}/file" download
+                       class="px-3 py-1.5 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">
+                        Download
+                    </a>
+                </div>
+            </div>
+
+            <!-- Metadata -->
+            <div class="bg-white rounded-lg shadow p-4">
+                <h3 class="font-semibold text-sm text-gray-500 uppercase mb-3">Information</h3>
+                <dl class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <dt class="text-gray-500">Type</dt>
+                        <dd class="font-medium">{{ media.media_type | title }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-500">Capture</dt>
+                        <dd class="font-medium">{{ media.capture_type | replace('_', ' ') | title }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-500">Channel</dt>
+                        <dd class="font-medium">CH {{ media.channel_id }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-500">Direction</dt>
+                        <dd class="font-medium">{{ media.direction }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-500">Device</dt>
+                        <dd class="font-medium text-xs">{{ media.device_id }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-500">Captured</dt>
+                        <dd class="font-medium">{{ media.captured_at.strftime('%Y-%m-%d %H:%M:%S') }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-500">File Size</dt>
+                        <dd class="font-medium">{{ "%.1f"|format(media.file_size / 1024) }} KB</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="text-gray-500">Format</dt>
+                        <dd class="font-medium">.{{ media.file_format }}</dd>
+                    </div>
+                    {% if media.width %}
+                    <div class="flex justify-between">
+                        <dt class="text-gray-500">Resolution</dt>
+                        <dd class="font-medium">{{ media.width }}x{{ media.height }}</dd>
+                    </div>
+                    {% endif %}
+                </dl>
+            </div>
+
+            <!-- Notes -->
+            <div class="bg-white rounded-lg shadow p-4">
+                <h3 class="font-semibold text-sm text-gray-500 uppercase mb-2">Notes</h3>
+                <textarea x-model="notes"
+                          @blur="fetch('/api/media/{{ media.id }}', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({notes: notes})})"
+                          class="w-full border rounded p-2 text-sm resize-none"
+                          rows="3"
+                          placeholder="Add notes..."></textarea>
+            </div>
+
+            <!-- Tags -->
+            <div class="bg-white rounded-lg shadow p-4">
+                <h3 class="font-semibold text-sm text-gray-500 uppercase mb-2">Tags</h3>
+                <div class="flex flex-wrap gap-1">
+                    {% for tag in media.tags %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                          style="background-color: {{ tag.color }}20; color: {{ tag.color }}">
+                        {{ tag.name }}
+                    </span>
+                    {% endfor %}
+                    {% if not media.tags %}
+                    <span class="text-xs text-gray-400">No tags</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

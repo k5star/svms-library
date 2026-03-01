@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% block title %}即時監視 - SVMS Media Library{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-4">
+
+    <!-- 頁首 -->
+    <div class="flex items-center justify-between mb-4">
+        <div>
+            <h1 class="text-2xl font-bold">即時監視器</h1>
+            <p class="text-gray-500 text-sm mt-0.5">
+                SVMS 截圖自動更新 &nbsp;·&nbsp;
+                <span id="last-refresh" class="text-blue-600">等待截圖...</span>
+            </p>
+        </div>
+        <div class="flex items-center gap-3">
+            <!-- 刷新間隔選擇 -->
+            <label class="text-sm text-gray-600">自動刷新：</label>
+            <select id="refresh-interval" onchange="setRefreshInterval(this.value)"
+                    class="text-sm border rounded px-2 py-1">
+                <option value="3000">3 秒</option>
+                <option value="5000" selected>5 秒</option>
+                <option value="10000">10 秒</option>
+                <option value="0">關閉</option>
+            </select>
+            <button onclick="refreshAll()"
+                    class="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700">
+                立即刷新
+            </button>
+        </div>
+    </div>
+
+    <!-- WebSocket 連線狀態 -->
+    <div id="ws-banner" class="hidden bg-green-50 border border-green-200 text-green-800 text-sm rounded px-3 py-2 mb-4">
+        ✅ WebSocket 已連線 — 新截圖將即時顯示
+    </div>
+
+    <!-- 頻道格線 -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+        {% for ch in channels %}
+        {% set ch_id = ch.ChannelID %}
+        {% set ch_ip = ch.camera_ip %}
+
+        <div class="bg-white rounded-lg shadow overflow-hidden
+                    {% if not ch.has_snapshot %}opacity-60{% endif %}"
+             id="card-{{ ch_id }}">
+
+            <!-- 截圖區 -->
+            <div class="relative bg-gray-900 aspect-video cursor-pointer group"
+                 onclick="openFullscreen({{ ch_id }})">
+
+                <img id="snap-{{ ch_id }}"
+                     src="/stream/{{ ch_id }}/latest?t={{ now() if now is defined else 0 }}"
+                     alt="CH {{ ch_id }}"
+                     class="w-full h-full object-cover"
+                     onerror="this.src='/static/img/no-signal.png'; this.onerror=null;"
+                     loading="lazy">
+
+                <!-- Hover 全螢幕提示 -->
+                <div class="absolute inset-0 flex items-center justify-center
+                            bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span class="text-white text-xs bg-black/60 px-2 py-1 rounded">
+                        點擊放大
+                    </span>
+                </div>
+
+                <!-- 頻道標籤 -->
+                <div class="absolute top-1 left-1 bg-black/70 text-white text-xs
+                            font-bold px-2 py-0.5 rounded">
+                    CH {{ ch_id }}
+                </div>
+
+                <!-- 即時狀態點 -->
+                <div class="absolute top-1 right-1 flex items-center gap-1">
+                    <span id="live-dot-{{ ch_id }}"
+                          class="inline-block w-2 h-2 rounded-full
+                                 {% if ch.has_snapshot %}bg-green-400{% else %}bg-gray-500{% endif %}">
+                    </span>
+                </div>
+            </div>
+
+            <!-- 資訊列 -->
+            <div class="px-2 py-1.5 flex items-center justify-between text-xs">
+                <div class="min-w-0">
+                    <span class="font-semibold text-gray-800">頻道 {{ ch_id }}</span>
+                    {% if ch_ip %}
+                    <span class="text-gray-400 ml-1">{{ ch_ip }}</span>
+                    {% endif %}
+                </div>
+                <div class="text-gray-400 shrink-0 ml-2" id="time-{{ ch_id }}">
+                    {% if ch.latest_at %}
+                    {{ ch.latest_at[:16] }}
+                    {% else %}
+                    無截圖
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        {% if not channels %}
+        <div class="col-span-full text-center py-16 text-gray-400">
+            <p class="text-lg">尚未設定任何頻道</p>
+            <p class="text-sm mt-1">請確認 SVMS Alarm.db 設定</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 說明 -->
+    <div class="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm text-blue-800">
+        <strong>📷 截圖即時監視器運作方式：</strong>
+        <ul class="mt-1 ml-4 list-disc space-y-0.5">
+            <li>SVMS 在告警、手動截圖、錄影時自動將截圖寫入磁碟</li>
+            <li>本系統偵測到新截圖後，透過 WebSocket 立即推播更新至此頁面</li>
+            <li>亦每 <span id="interval-display">5</span> 秒自動刷新一次作為備援</li>
+            <li>點擊任一頻道圖片可放大查看</li>
+        </ul>
+    </div>
+</div>
+
+<!-- 全螢幕放大 Modal -->
+<div id="fullscreen-modal"
+     class="hidden fixed inset-0 bg-black/90 z-50 flex items-center justify-center"
+     onclick="closeFullscreen()">
+    <button class="absolute top-4 right-4 text-white text-3xl font-bold hover:text-gray-300"
+            onclick="closeFullscreen()">✕</button>
+    <div class="text-center" onclick="event.stopPropagation()">
+        <div class="text-white text-sm mb-2" id="modal-title">頻道</div>
+        <img id="modal-img" src="" alt=""
+             class="max-w-screen-lg max-h-screen-90 object-contain rounded shadow-2xl">
+        <div class="text-gray-400 text-xs mt-2" id="modal-time"></div>
+    </div>
+</div>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+// ─────────────────────────────────────────
+// 截圖監視器 JavaScript
+// ─────────────────────────────────────────
+
+const CHANNELS = {{ channels | map(attribute='ChannelID') | list | tojson }};
+let refreshTimer = null;
+let refreshIntervalMs = 5000;
+
+// --- 自動刷新 ---
+
+function setRefreshInterval(ms) {
+    refreshIntervalMs = parseInt(ms);
+    const displayEl = document.getElementById('interval-display');
+    if (displayEl) displayEl.textContent = ms > 0 ? (ms / 1000) : '關閉';
+    clearInterval(refreshTimer);
+    if (refreshIntervalMs > 0) {
+        refreshTimer = setInterval(refreshAll, refreshIntervalMs);
+    }
+}
+
+function refreshAll() {
+    CHANNELS.forEach(ch => refreshChannel(ch));
+}
+
+function refreshChannel(chId) {
+    const img = document.getElementById(`snap-${chId}`);
+    if (!img) return;
+    const t = Date.now();
+    img.src = `/stream/${chId}/latest?t=${t}`;
+    // 同時更新時間戳
+    fetch(`/stream/${chId}/latest/info`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.has_snapshot) {
+                const timeEl = document.getElementById(`time-${chId}`);
+                if (timeEl) timeEl.textContent = data.captured_at.slice(0, 16);
+                const dot = document.getElementById(`live-dot-${chId}`);
+                if (dot) dot.className = 'inline-block w-2 h-2 rounded-full bg-green-400';
+                // 移除半透明
+                const card = document.getElementById(`card-${chId}`);
+                if (card) card.classList.remove('opacity-60');
+            }
+        })
+        .catch(() => {});
+}
+
+// --- WebSocket 即時推播 ---
+
+function setupWebSocket() {
+    try {
+        const sock = io({ transports: ['websocket', 'polling'] });
+
+        sock.on('connect', () => {
+            const banner = document.getElementById('ws-banner');
+            if (banner) banner.classList.remove('hidden');
+            console.log('[Monitor] WebSocket connected');
+        });
+
+        sock.on('disconnect', () => {
+            const banner = document.getElementById('ws-banner');
+            if (banner) banner.classList.add('hidden');
+        });
+
+        // 新媒體事件：SVMS 截圖後立即更新
+        sock.on('new_media', (data) => {
+            console.log('[Monitor] new_media:', data);
+            if (data.media_type === 'image') {
+                refreshChannel(data.channel_id);
+
+                // 更新 last-refresh 顯示
+                const el = document.getElementById('last-refresh');
+                if (el) {
+                    const now = new Date().toLocaleTimeString('zh-TW');
+                    el.textContent = `最後更新：${now} (CH${data.channel_id})`;
+                }
+
+                // 閃爍效果
+                const img = document.getElementById(`snap-${data.channel_id}`);
+                if (img) {
+                    img.style.outline = '2px solid #22c55e';
+                    setTimeout(() => { img.style.outline = ''; }, 1500);
+                }
+            }
+        });
+
+    } catch (e) {
+        console.warn('[Monitor] WebSocket setup failed:', e);
+    }
+}
+
+// --- 全螢幕放大 ---
+
+function openFullscreen(chId) {
+    const modal   = document.getElementById('fullscreen-modal');
+    const modalImg = document.getElementById('modal-img');
+    const title   = document.getElementById('modal-title');
+
+    title.textContent = `頻道 ${chId}`;
+    modalImg.src = `/stream/${chId}/latest?t=${Date.now()}`;
+    modal.classList.remove('hidden');
+
+    fetch(`/stream/${chId}/latest/info`)
+        .then(r => r.json())
+        .then(data => {
+            const timeEl = document.getElementById('modal-time');
+            if (timeEl && data.has_snapshot) {
+                timeEl.textContent = `截圖時間：${data.captured_at.slice(0, 19)}  ·  ${data.capture_type || ''}`;
+            }
+        })
+        .catch(() => {});
+}
+
+function closeFullscreen() {
+    document.getElementById('fullscreen-modal').classList.add('hidden');
+    document.getElementById('modal-img').src = '';
+}
+
+// ESC 關閉 Modal
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeFullscreen();
+});
+
+// --- 初始化 ---
+document.addEventListener('DOMContentLoaded', () => {
+    setRefreshInterval(refreshIntervalMs);
+    setupWebSocket();
+    // 頁面載入立即刷新一次
+    setTimeout(refreshAll, 500);
+});
+</script>
+{% endblock %}

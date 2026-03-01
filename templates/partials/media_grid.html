@@ -1,0 +1,60 @@
+{% for media in media_files %}
+<a href="/gallery/{{ media.id }}"
+   class="group block"
+   @click.prevent="openLightbox('{{ media.media_type }}', '{% if media.media_type == 'video' %}/api/media/{{ media.id }}/stream{% else %}/api/media/{{ media.id }}/file{% endif %}')">
+    <div class="aspect-video bg-gray-200 rounded-lg overflow-hidden relative shadow-sm hover:shadow-md transition-shadow">
+        {% if media.thumbnail_path or media.media_type == 'image' %}
+        <img src="/api/media/{{ media.id }}/thumbnail"
+             alt="{{ media.file_name }}"
+             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+             loading="lazy">
+        {% else %}
+        <div class="flex items-center justify-center h-full text-gray-400">
+            <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+        </div>
+        {% endif %}
+
+        <!-- Badges -->
+        <div class="absolute top-1 left-1 flex space-x-1">
+            {% if media.media_type == 'video' %}
+            <span class="bg-black/60 text-white text-xs px-1.5 py-0.5 rounded">VIDEO</span>
+            {% endif %}
+            {% if media.is_starred %}
+            <span class="text-yellow-400 text-sm drop-shadow">&#9733;</span>
+            {% endif %}
+        </div>
+
+        <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-2">
+            <div class="text-white text-xs">
+                CH{{ media.channel_id }} / {{ media.direction }}
+            </div>
+            <div class="text-white/70 text-xs">
+                {{ media.captured_at.strftime('%Y-%m-%d %H:%M') }}
+            </div>
+        </div>
+    </div>
+</a>
+{% endfor %}
+
+{% if has_next %}
+<div hx-get="/gallery/grid?page={{ page + 1 }}{% for key, val in request.args.items() if key != 'page' %}&{{ key }}={{ val }}{% endfor %}"
+     hx-trigger="revealed"
+     hx-swap="afterend"
+     class="col-span-full flex justify-center py-4">
+    <span class="text-gray-400 text-sm">Loading more...</span>
+</div>
+{% endif %}
+
+{% if not media_files and page == 1 %}
+<div class="col-span-full text-center py-20 text-gray-400">
+    <svg class="w-16 h-16 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+    </svg>
+    <p class="text-lg">No media files found</p>
+    <p class="text-sm mt-1">Try adjusting your filters or click "Scan" to index files.</p>
+</div>
+{% endif %}

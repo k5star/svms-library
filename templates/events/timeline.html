@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Events Timeline - SVMS Media Library{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-6">
+    <h1 class="text-2xl font-bold mb-6">Alarm Events Timeline</h1>
+
+    {% if alarms %}
+    <div class="space-y-3">
+        {% for alarm in alarms %}
+        <div class="bg-white rounded-lg shadow p-4 flex items-start space-x-4
+                    {% if not alarm.acknowledged %}border-l-4
+                    {% if alarm.severity == 'critical' %}border-red-500
+                    {% elif alarm.severity == 'high' %}border-orange-500
+                    {% elif alarm.severity == 'medium' %}border-yellow-500
+                    {% else %}border-blue-500{% endif %}
+                    {% endif %}">
+            <!-- Severity indicator -->
+            <div class="flex-shrink-0 mt-1">
+                <span class="w-3 h-3 rounded-full inline-block
+                    {% if alarm.severity == 'critical' %}bg-red-500
+                    {% elif alarm.severity == 'high' %}bg-orange-500
+                    {% elif alarm.severity == 'medium' %}bg-yellow-500
+                    {% else %}bg-blue-500{% endif %}"></span>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center space-x-2">
+                    <span class="font-semibold text-sm">CH{{ alarm.channel_id }}</span>
+                    <span class="px-2 py-0.5 bg-gray-100 rounded text-xs font-medium">
+                        {{ alarm.alarm_type }}
+                    </span>
+                    {% if not alarm.acknowledged %}
+                    <span class="px-2 py-0.5 bg-red-100 text-red-700 rounded text-xs">NEW</span>
+                    {% endif %}
+                </div>
+                <p class="text-sm text-gray-600 mt-1">{{ alarm.description or 'No description' }}</p>
+                {% if alarm.mqtt_topic %}
+                <p class="text-xs text-gray-400 mt-1">Topic: {{ alarm.mqtt_topic }}</p>
+                {% endif %}
+            </div>
+
+            <!-- Timestamp & Actions -->
+            <div class="flex-shrink-0 text-right">
+                <div class="text-xs text-gray-500">
+                    {{ alarm.occurred_at.strftime('%Y-%m-%d') if alarm.occurred_at else '' }}
+                </div>
+                <div class="text-xs text-gray-400">
+                    {{ alarm.occurred_at.strftime('%H:%M:%S') if alarm.occurred_at else '' }}
+                </div>
+                {% if not alarm.acknowledged %}
+                <button hx-post="/api/alarms/{{ alarm.id }}/acknowledge"
+                        hx-swap="outerHTML"
+                        class="mt-2 text-xs text-blue-600 hover:underline">
+                    Acknowledge
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if pagination.pages > 1 %}
+    <div class="flex justify-center space-x-2 mt-6">
+        {% if pagination.has_prev %}
+        <a href="/events?page={{ pagination.prev_num }}"
+           class="px-3 py-1 bg-white rounded shadow text-sm hover:bg-gray-50">Previous</a>
+        {% endif %}
+        <span class="px-3 py-1 text-sm text-gray-500">
+            Page {{ pagination.page }} of {{ pagination.pages }}
+        </span>
+        {% if pagination.has_next %}
+        <a href="/events?page={{ pagination.next_num }}"
+           class="px-3 py-1 bg-white rounded shadow text-sm hover:bg-gray-50">Next</a>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="text-center py-20 text-gray-400">
+        <svg class="w-16 h-16 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+        </svg>
+        <p class="text-lg">No alarm events</p>
+        <p class="text-sm mt-1">Events will appear here when received via MQTT.</p>
+    </div>
+    {% endif %}
+</div>
+
+<script src="/static/js/notifications.js"></script>
+{% endblock %}

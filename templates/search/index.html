@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Search - SVMS Media Library{% endblock %}
+
+{% block content %}
+<div x-data="searchApp()" class="max-w-5xl mx-auto px-4 py-6">
+    <h1 class="text-2xl font-bold mb-6">AI Search</h1>
+
+    <!-- Search Tabs -->
+    <div class="flex space-x-1 mb-6">
+        <button @click="tab = 'plate'"
+                :class="tab === 'plate' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
+                class="px-4 py-2 rounded-t-lg text-sm font-medium">
+            License Plate
+        </button>
+        <button @click="tab = 'face'"
+                :class="tab === 'face' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
+                class="px-4 py-2 rounded-t-lg text-sm font-medium">
+            Face Detection
+        </button>
+    </div>
+
+    <!-- Plate Search -->
+    <div x-show="tab === 'plate'" class="bg-white rounded-lg shadow p-6">
+        <div class="flex space-x-3 mb-4">
+            <input type="text" x-model="plateQuery"
+                   @keydown.enter="searchPlate()"
+                   placeholder="Enter plate number (e.g., ABC-1234)"
+                   class="flex-1 border rounded px-3 py-2 text-sm">
+            <button @click="searchPlate()"
+                    class="px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">
+                Search
+            </button>
+        </div>
+
+        <!-- AI Channels Info -->
+        {% if ai_channels %}
+        <div class="mb-4 text-xs text-gray-500">
+            AI-enabled channels:
+            {% for ch in ai_channels %}
+            {% if ch.lpd %}
+            <span class="inline-flex items-center px-2 py-0.5 bg-green-100 text-green-700 rounded">
+                CH{{ ch.channel_id }} (LPD)
+            </span>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Results -->
+        <div x-show="plateResults" class="space-y-3">
+            <template x-if="plateResults && plateResults.alarms.length > 0">
+                <div>
+                    <h3 class="font-semibold text-sm mb-2">Alarm Events</h3>
+                    <template x-for="alarm in plateResults.alarms" :key="alarm.id">
+                        <div class="p-3 bg-gray-50 rounded text-sm">
+                            <span class="font-medium" x-text="'CH' + alarm.channel_id"></span>
+                            <span class="text-gray-500 ml-2" x-text="alarm.occurred_at"></span>
+                            <p class="text-gray-600 mt-1" x-text="alarm.description"></p>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <template x-if="plateResults && plateResults.media.length > 0">
+                <div>
+                    <h3 class="font-semibold text-sm mb-2">Related Media</h3>
+                    <div class="grid grid-cols-3 gap-2">
+                        <template x-for="m in plateResults.media" :key="m.id">
+                            <a :href="'/gallery/' + m.id" class="block">
+                                <div class="aspect-video bg-gray-200 rounded overflow-hidden">
+                                    <img :src="'/api/media/' + m.id + '/thumbnail'"
+                                         class="w-full h-full object-cover" loading="lazy">
+                                </div>
+                                <div class="text-xs text-gray-500 mt-1" x-text="m.captured_at"></div>
+                            </a>
+                        </template>
+                    </div>
+                </div>
+            </template>
+            <template x-if="plateResults && plateResults.alarms.length === 0 && plateResults.media.length === 0">
+                <p class="text-gray-400 text-center py-8">No results found.</p>
+            </template>
+        </div>
+    </div>
+
+    <!-- Face Detection -->
+    <div x-show="tab === 'face'" class="bg-white rounded-lg shadow p-6">
+        <div class="grid grid-cols-3 gap-3 mb-4">
+            <select x-model="faceChannel" class="border rounded px-3 py-2 text-sm">
+                <option value="">All Channels</option>
+                {% for ch in ai_channels %}
+                {% if ch.fd %}
+                <option value="{{ ch.channel_id }}">CH {{ ch.channel_id }}</option>
+                {% endif %}
+                {% endfor %}
+            </select>
+            <input type="date" x-model="faceDateFrom" class="border rounded px-3 py-2 text-sm">
+            <input type="date" x-model="faceDateTo" class="border rounded px-3 py-2 text-sm">
+        </div>
+        <button @click="searchFace()"
+                class="px-4 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 mb-4">
+            Search Face Events
+        </button>
+
+        <div x-show="faceResults" class="space-y-2">
+            <template x-for="event in faceResults" :key="event.id">
+                <div class="p-3 bg-gray-50 rounded text-sm flex items-center space-x-3">
+                    <span class="w-2 h-2 rounded-full bg-purple-500"></span>
+                    <span class="font-medium" x-text="'CH' + event.channel_id"></span>
+                    <span class="text-gray-500" x-text="event.occurred_at"></span>
+                    <span class="text-gray-600" x-text="event.description"></span>
+                </div>
+            </template>
+            <template x-if="faceResults && faceResults.length === 0">
+                <p class="text-gray-400 text-center py-8">No face detection events found.</p>
+            </template>
+        </div>
+    </div>
+</div>
+
+<script>
+function searchApp() {
+    return {
+        tab: 'plate',
+        plateQuery: '',
+        plateResults: null,
+        faceChannel: '',
+        faceDateFrom: '',
+        faceDateTo: '',
+        faceResults: null,
+
+        async searchPlate() {
+            if (!this.plateQuery.trim()) return;
+            const resp = await fetch(`/api/search/plate?plate=${encodeURIComponent(this.plateQuery)}`);
+            this.plateResults = await resp.json();
+        },
+
+        async searchFace() {
+            const params = new URLSearchParams();
+            if (this.faceChannel) params.set('channel', this.faceChannel);
+            if (this.faceDateFrom) params.set('date_from', this.faceDateFrom);
+            if (this.faceDateTo) params.set('date_to', this.faceDateTo);
+            const resp = await fetch(`/api/search/face?${params}`);
+            const data = await resp.json();
+            this.faceResults = data.events;
+        },
+    };
+}
+</script>
+{% endblock %}

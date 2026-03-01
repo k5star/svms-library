@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SVMS Media Library{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script src="https://unpkg.com/alpinejs@3.14.8/dist/cdn.min.js" defer></script>
+    <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="h-full bg-gray-100 text-gray-900" hx-boost="true">
+    <!-- Navigation -->
+    <nav class="bg-gray-900 text-white shadow-lg">
+        <div class="max-w-full mx-auto px-4">
+            <div class="flex items-center justify-between h-14">
+                <div class="flex items-center space-x-6">
+                    <a href="/" class="text-lg font-bold tracking-wide">SVMS Media Library</a>
+                    <div class="hidden md:flex space-x-1">
+                        <a href="/" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 {% if request.path == '/' %}bg-gray-700{% endif %}">
+                            Dashboard
+                        </a>
+                        <a href="/gallery" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 {% if '/gallery' in request.path %}bg-gray-700{% endif %}">
+                            Gallery
+                        </a>
+                        <a href="/stream" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 {% if '/stream' in request.path %}bg-gray-700{% endif %}">
+                            Live
+                        </a>
+                        <a href="/events" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 {% if '/events' in request.path %}bg-gray-700{% endif %}">
+                            Events
+                        </a>
+                        <a href="/search" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 {% if '/search' in request.path %}bg-gray-700{% endif %}">
+                            Search
+                        </a>
+                        <a href="/parkyard" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700 {% if '/parkyard' in request.path %}bg-gray-700{% endif %}">
+                            Parkyard
+                        </a>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <button hx-post="/api/system/scan" hx-target="#scan-result" hx-swap="innerHTML"
+                            class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 rounded text-sm font-medium transition">
+                        Scan
+                    </button>
+                    <span id="scan-result" class="text-xs text-gray-400"></span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-1">
+        {% block content %}{% endblock %}
+    </main>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>
